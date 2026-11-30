@@ -34,6 +34,16 @@ type TeamAudit = CustomerAudit
 type ReadableSite struct {
 	Site
 	Access string `json:"access"`
+	// Status is set only in the list, and only on the caller's own sites: the
+	// pause and domain of a shared site stay with its owner.
+	Status *SiteStatus `json:"status,omitempty"`
+}
+
+// SiteStatus is what the list shows next to a site's name.
+type SiteStatus struct {
+	Paused       bool   `json:"paused"`
+	Host         string `json:"host"`
+	HostVerified bool   `json:"host_verified"`
 }
 
 func teamMemberView(r migrations.OEMTeamMemberRecord) TeamMember {
@@ -110,6 +120,36 @@ func (s *SiteStore) ReadableSites(ctx context.Context, actor int) ([]ReadableSit
 			return nil, err
 		}
 		out = append(out, ReadableSite{Site: siteView(row), Access: access})
+	}
+	owned := make([]string, 0, len(out))
+	for _, site := range out {
+		if site.Access == "owner" {
+			owned = append(owned, site.ID)
+		}
+	}
+	if len(owned) == 0 {
+		return out, nil
+	}
+	var paused []string
+	if err := s.db.WithContext(ctx).Model(&migrations.OEMSitePauseRecord{}).Where("site_id IN ?", owned).Pluck("site_id", &paused).Error; err != nil {
+		return nil, err
+	}
+	var domains []migrations.OEMSiteDomainRecord
+	if err := s.db.WithContext(ctx).Select("site_id", "host", "verified_host").Where("site_id IN ?", owned).Find(&domains).Error; err != nil {
+		return nil, err
+	}
+	status := make(map[string]*SiteStatus, len(owned))
+	for _, id := range owned {
+		status[id] = &SiteStatus{}
+	}
+	for _, id := range paused {
+		status[id].Paused = true
+	}
+	for _, domain := range domains {
+		status[domain.SiteID].Host, status[domain.SiteID].HostVerified = domain.Host, domain.VerifiedHost != nil
+	}
+	for i := range out {
+		out[i].Status = status[out[i].ID]
 	}
 	return out, nil
 }

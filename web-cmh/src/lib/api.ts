@@ -108,6 +108,8 @@ export type BrandSite = BrandInput & {
   created_at: number;
   updated_at: number;
   access: "owner" | "readonly";
+  // Only in the list, and only on the caller's own brands.
+  status?: { paused: boolean; host: string; host_verified: boolean };
 };
 export type BrandDomain = {
   available: boolean;

@@ -90,6 +90,17 @@ function BrandList(props: { onOpen: (id: string) => void }) {
                   {!ownsBrand(site) && (
                     <Badge variant="secondary">{t("Shared read-only access")}</Badge>
                   )}
+                  {site.status && (
+                    <Badge variant={site.status.paused ? "secondary" : "default"}>
+                      {site.status.paused ? t("Paused") : t("Online")}
+                    </Badge>
+                  )}
+                  {site.status?.host && (
+                    <Badge variant="outline">
+                      {site.status.host} ·{" "}
+                      {site.status.host_verified ? t("Live") : t("Waiting for DNS")}
+                    </Badge>
+                  )}
                 </div>
                 <div className="cmh-muted">{site.support_email || t("No support email")}</div>
                 <div className="flex items-center gap-1">
