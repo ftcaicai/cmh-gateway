@@ -257,12 +257,16 @@ func ChannelModelAdmission(ch *Channel, public string, phase core.AdmissionPhase
 				}
 			}
 		}
-		if declared == "" && !loaded.Meta.RelaysModel(public) {
-			return admission
-		}
 		executor, err := PluginExecutorIdentity(ch, loaded, generation.Number, "publication", "/v1/models")
 		if err != nil {
 			return admission
+		}
+		if declared == "" {
+			meta := loaded.Meta
+			meta.Relay = meta.ChannelRelayRoutes(ch.GetOtherSettings().PluginRoutes)
+			if !meta.RelaysModel(public) {
+				return admission
+			}
 		}
 		admission.Model.Declared, admission.Executor = declared, executor
 		return admission
@@ -381,7 +385,7 @@ func ChannelPluginAdmission(ch *Channel, public string, phase core.AdmissionPhas
 		return admission, err
 	}
 	if role == "provider" {
-		if _, ok := pinned.Plugin.Meta.RelayRoute(pathScope, public); !ok {
+		if !providerChannelServesInGeneration(ch, pathScope, public, pinned.Generation) {
 			return admission, errors.New("model admission denied")
 		}
 	} else {
@@ -615,11 +619,10 @@ func channelMatchesFilterInGeneration(ch *Channel, modelName string, filter dto.
 			return ok && route.IsNative()
 		case constant.ChannelTypeTaskPlugin:
 			// A supplied view checks its captured source, not a later registry.
-			if generation != nil {
-				plugin, ok := generation.Get(ch.GetSetting().TaskPluginKey)
-				return ok && plugin.Meta.ServesResponsesWebSocket(modelName)
+			if generation == nil {
+				generation = jsplugin.DefaultRegistry.Generation()
 			}
-			plugin, ok := jsplugin.DefaultRegistry.Get(ch.GetSetting().TaskPluginKey)
+			plugin, ok := generation.Get(ch.GetSetting().TaskPluginKey)
 			return ok && plugin.Meta.ChannelServesResponsesWebSocket(ch.GetOtherSettings().PluginRoutes, modelName)
 		default:
 			return false
@@ -632,17 +635,18 @@ func channelMatchesFilterInGeneration(ch *Channel, modelName string, filter dto.
 // providerChannelServes reports a task plugin channel whose plugin relays
 // requestPath for modelName through its relay routes, as an Advanced Custom
 // channel with those routes would.
+func providerChannelServes(ch *Channel, requestPath, modelName string) bool {
+	return providerChannelServesInGeneration(ch, requestPath, modelName, jsplugin.DefaultRegistry.Generation())
+}
+
 func providerChannelServesInGeneration(ch *Channel, requestPath, modelName string, generation *jsplugin.RoutingGeneration) bool {
 	if ch.Type != constant.ChannelTypeTaskPlugin || requestPath == "" {
 		return false
 	}
-	var plugin *jsplugin.LoadedPlugin
-	var ok bool
-	if generation != nil {
-		plugin, ok = generation.Get(ch.GetSetting().TaskPluginKey)
-	} else {
-		plugin, ok = jsplugin.DefaultRegistry.Get(ch.GetSetting().TaskPluginKey)
+	if generation == nil {
+		generation = jsplugin.DefaultRegistry.Generation()
 	}
+	plugin, ok := generation.Get(ch.GetSetting().TaskPluginKey)
 	if !ok || !plugin.Meta.HasProviderPart() {
 		return false
 	}
