@@ -1,4 +1,4 @@
-# AGENTS.md — 新仓库协作宪法（草案 v0.13，2026-11-27）
+# AGENTS.md — 新仓库协作宪法（草案 v0.14，2026-12-03）
 
 本文件是以官方 new-api 为基座、长期跟随官方更新的新仓库的根规则，存放于 `ext/AGENTS.md`（根目录 `AGENTS.md` 是官方的，只读）。所有人和所有 AI 助手在本仓库工作前必须先读本文件。本文件与官方 `AGENTS.md` 同时生效；两者冲突时，关于目录边界和同步的规则以本文件为准，关于代码风格以官方为准。
 
@@ -109,6 +109,8 @@
 **2026-11-17品牌直接登录独立专项**：负责人明确选择“批准有限认证专项（推荐）”。仅新增以下9个具名官方文件：`controller/user.go`、`controller/login_verification.go`、`controller/auth_session.go`、`service/login_verification.go`、`service/auth_session.go`、`model/auth_flow.go`、`model/login_verification.go`、`model/user_session.go`、`middleware/auth.go`。累计官方文件最多58个；本专项相对固定起点 `17d70f116946f8099e977cfaa654d9590f96cc33` 增删合计最多1800行，测试/注释同计。H1原49文件/6000行及命名单文件40行例外继续独立计量，不相互挪用；联合最大7800行，非完成保证。仅密码＋官方TOTP、刷新/登出和本人最小资料页；品牌Passkey/OAuth/注册/找回未开放，已有MFA不降级。必须独立rules PR正常CI通过并合入后才改官方实现；精确HOOKS登记、无业务core接口、同事务flow/session绑定、独立复核与真实三库/浏览器验收必须完成。超具名文件或专项行数先停止再审批，不压缩或弱化验证。详见 `ext/docs/rfc/2026-11-17-brand-direct-login-boundary.md`；不授权资金/H4/H6、生产、旧数据或新增角色。
 
 **2026-11-27侧边栏入口具名例外（R5）**：负责人明确批准。仅新增3个具名既有官方文件：`web/src/hooks/use-sidebar-data.ts`、`web/src/components/layout/components/nav-group.tsx`、`web/src/components/command-menu.tsx`（第三个文件于同日追加批准：命令面板与侧边栏共用菜单数据，不改则该条目落到官方404）；三文件相对同步基线增删合计最多20行，独立计量，不使用也不让出H1/H8额度，累计官方文件最多61个。范围限于在 `admin` 分组追加一个指向 `/cmh/`、`requiredRole: ROLE.ADMIN` 的条目，以及让 `/cmh` 子树的侧边栏链接和命令面板跳转使用document navigation（复用R3的 `getAuthRedirectNavigation`）。菜单文案只用英文源文案，不改官方翻译文件；不新增官方文件/路由/依赖，不改鉴权，`/api/ext/oem` 仍由服务端 `cmh_oem` 权限强制。必须独立rules PR合入后才改官方实现。超具名文件或行数先停止再审批。详见 `ext/docs/rfc/2026-11-27-official-nav-cmh-entry.md`。
+
+**2026-12-03 H1 插件引擎迁移**：从官方 rc.52 起，`pluginkit/engine.go` 接替已移除的 `pkg/jsplugin/engine.go`。仅为同一挂载点再登记 `pluginkit/meta.go`、`pluginkit/host.go` 和 `pkg/jsplugin/host.go` 三个具名文件，分别承载编译源身份、宿主回调声明及接线。按实际触及的具名文件计量，H1 含原单文件例外最多 52 个文件，连同 H8、R5 最多 64 个；H1 的 6000 增删行及其余专项上限继续生效。受限任务仍在排队后、执行前复核授权并禁用 fetch。见 `ext/docs/rfc/2026-12-03-rc52-plugin-hooks.md`。
 
 ### 3.3 每个挂载点的要求
 
@@ -239,3 +241,4 @@
 | 2026-11-17 | v0.11 | 批准H8品牌直接登录有限专项：9具名官方文件，相对固定17d70f116起点≤1800增删行；H1独立计量，联合≤58文件/7800行；独立rules PR合入后实施，保留同事务绑定、独立审查与真实三库/浏览器门槛，不含资金/生产/旧数据 |
 | 2026-11-27 | v0.12 | 批准R5官方侧边栏OEM控制台入口：2具名官方文件，相对同步基线≤20增删行，独立计量，累计≤60文件；管理员及以上可见，英文源文案不改官方翻译；独立rules PR合入后实施，不改鉴权 |
 | 2026-11-27 | v0.13 | R5追加第三个具名文件 `web/src/components/command-menu.tsx`（命令面板与侧边栏共用菜单数据）；行数上限20不变，累计≤61文件 |
+| 2026-12-03 | v0.14 | 批准 rc.52 的 H1 插件引擎与源身份迁移，四个具名官方文件替代一个旧路径，累计最多 64 个文件。 |
