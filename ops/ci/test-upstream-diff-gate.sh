@@ -63,6 +63,25 @@ check 1 'hook file budget exceeded: 50 > 49'
 [[ "$PWD/official-49.go" == "$fixture/official-49.go" ]]
 rm -- official-49.go
 check 0 '49 / 49'
+# Only the additional files created by the upstream engine split get slots.
+migration_files=(pluginkit/meta.go pluginkit/host.go pkg/jsplugin/host.go)
+mkdir -p pluginkit pkg/jsplugin
+for f in pluginkit/engine.go "${migration_files[@]}"; do
+  printf '// upstream\n' > "$f"
+  sed -i "/^middleware\\/task_plugin.go$/a $f" ext/docs/HOOKS.md
+done
+check 1 'plugin migration requires the split upstream engine'
+git switch -qc fixture-split
+git add pluginkit/engine.go "${migration_files[@]}"
+git -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm split-engine
+git tag split-engine
+for f in "${migration_files[@]}"; do printf '// hook\n' >> "$f"; done
+check 0 '52 / 52' split-engine
+printf '// excess\n' > official-49.go
+check 1 'hook file budget exceeded: 53 > 52' split-engine
+rm -- official-49.go
+for f in "${migration_files[@]}"; do git restore "$f"; done
+git switch -q -
 for ((i=1; i<=40; i++)); do printf '// exception\n'; done > middleware/task_plugin.go
 check 0 '49 / 49'
 printf '// excess\n' >> middleware/task_plugin.go

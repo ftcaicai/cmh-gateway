@@ -148,6 +148,21 @@ if grep -qxF "$exception_file" <<<"$allowed_changed"; then
   fi
 fi
 
+# rc.52 moved the engine out of pkg/jsplugin. Each additional named file
+# grants its own slot only when it already exists in the upstream baseline.
+migration_count=0
+for f in pluginkit/meta.go pluginkit/host.go pkg/jsplugin/host.go; do
+  if grep -qxF "$f" <<<"$allowed_changed"; then
+    if ! git cat-file -e "${baseline}:$f" 2>/dev/null || ! git cat-file -e "${baseline}:pluginkit/engine.go" 2>/dev/null || git cat-file -e "${baseline}:pkg/jsplugin/engine.go" 2>/dev/null; then
+      echo "::error::plugin migration requires the split upstream engine: $f"
+      exit 1
+    fi
+    migration_count=$((migration_count + 1))
+  fi
+done
+max_files=$((max_files + migration_count))
+combined_max=$((58 + migration_count))
+
 # ---- dependency direction (ext/AGENTS.md §2.2) -----------------------------
 # No official-zone Go file may import ext/ or ext/<module>, except main.go's
 # single blank import that installs the hooks. ext/core is allowed everywhere.
@@ -161,7 +176,7 @@ echo "official-zone files changed (whitelisted): $files_count / $max_files"
 echo "H1 official-zone lines changed (whitelisted): $lines_count / $max_lines"
 echo "authentication files changed: $auth_count / 9"
 echo "authentication lines changed from $auth_base: $auth_lines / 1800"
-echo "combined official files changed: $((files_count + auth_count)) / 58"
+echo "combined official files changed: $((files_count + auth_count)) / $combined_max"
 echo "navigation entry files changed: $nav_count / 3"
 echo "navigation entry lines changed: $nav_lines / $nav_max_lines"
 
@@ -170,7 +185,7 @@ if (( nav_lines > nav_max_lines )); then
   echo "::error::navigation entry line budget exceeded: $nav_lines > $nav_max_lines"
   status=1
 fi
-if (( auth_count > 9 || auth_lines > 1800 || files_count + auth_count > 58 || lines_count + auth_lines > 7800 )); then
+if (( auth_count > 9 || auth_lines > 1800 || files_count + auth_count > combined_max || lines_count + auth_lines > 7800 )); then
   echo '::error::authentication or combined hook budget exceeded'
   status=1
 fi
