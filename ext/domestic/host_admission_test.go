@@ -2189,11 +2189,13 @@ func runHostProviderAdmissionSocket(t *testing.T, noop core.ModelGate) {
 				return
 			}
 		}
+		// Count the attempt before the client can finish its proof handshake
+		// and reset the counter for the connection-reuse assertions.
+		dials.Add(1)
 		ws, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
 		if err != nil {
 			return
 		}
-		dials.Add(1)
 		defer ws.Close()
 		if blocked {
 			defer func() { targetClosed <- struct{}{} }()
@@ -3803,8 +3805,7 @@ export function buildQueryRequest(){return {url:"https://fixture.invalid/query"}
 export function parseTaskResult(){return {status:"IN_PROGRESS"};}`, jsplugin.Options{})
 			require.NoError(t, err)
 		}
-		_, byType := registry.Generation().GetByChannelType(1)
-		assert.False(t, byType)
+		assert.Empty(t, registry.Generation().PluginsByChannelType(1))
 		resolved, found := relay.ResolveTaskPluginForPlatform(registry.Generation(), constant.TaskPlatform("1"))
 		require.True(t, found)
 		assert.Equal(t, keys[0], resolved.Meta.Key, "static sora wins over numeric fallback")

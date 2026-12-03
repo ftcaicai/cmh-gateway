@@ -270,7 +270,7 @@ func TestPluginSourceHookVetoBeforeCapacity(t *testing.T) {
 func TestBoundPluginProjection(t *testing.T) {
 	previousGate, previousRegistry := core.Models, jsplugin.DefaultRegistry
 	t.Cleanup(func() { core.Models, jsplugin.DefaultRegistry = previousGate, previousRegistry })
-	const source = `export const meta = {apiVersion:1,key:"cmh-bound",name:"Bound provider",version:"1.0.0",author:{name:"Test"},relay:[{incoming_path:"/v1/chat/completions",upstream_path:"/generate",converter:"none"}],channelConfig:{type:"object",properties:{tier:{type:"string",title:{en:"Tier",zh:"档位"},default:"standard"},enabled:{type:"boolean",title:{en:"Enabled",zh:"启用"},default:false}}}};`
+	const source = `export const meta = {apiVersion:1,key:"cmh-bound",name:"Bound provider",version:"1.0.0",author:{name:"Test"},relay:[{incoming_path:"/v1/chat/completions",upstream_path:"/generate",converter:"none"},{incoming_path:"/v1/responses",upstream_path:"/v1/responses",default_enabled:false}],channelConfig:{type:"object",properties:{tier:{type:"string",title:{en:"Tier",zh:"档位"},default:"standard"},enabled:{type:"boolean",title:{en:"Enabled",zh:"启用"},default:false}}}};`
 	plugin, err := jsplugin.CompilePlugin(source, jsplugin.Options{})
 	require.NoError(t, err)
 	registry := jsplugin.NewRegistry()
@@ -295,6 +295,17 @@ func TestBoundPluginProjection(t *testing.T) {
 	admission, err := model.ChannelPluginAdmission(channel, "public-chat", core.AdmissionAttempt, pinned, "provider", "/v1/chat/completions")
 	require.NoError(t, err)
 	assert.NoError(t, gate.Check(t.Context(), admission))
+	toggled := *channel
+	toggled.OtherSettings = `{"plugin_routes":{"/v1/chat/completions":false}}`
+	_, err = model.ChannelPluginAdmission(&toggled, "public-chat", core.AdmissionAttempt, pinned, "provider", "/v1/chat/completions")
+	require.Error(t, err)
+	assert.Empty(t, model.ChannelModelAdmission(&toggled, "public-chat", core.AdmissionCandidate).Executor.Kind)
+	ws := hostdto.ChannelCandidateSnapshot{Type: channel.Type, Setting: `{"task_plugin_key":"cmh-bound","responses_websocket_enabled":true}`}
+	view := model.NewPluginCandidateView(pinned.Generation)
+	wsFilter := hostdto.ChannelFilter{Kind: hostdto.FilterResponsesWebSocket}
+	assert.False(t, view.Matches(ws, "public-chat", wsFilter))
+	ws.OtherSettings = `{"plugin_routes":{"/v1/responses":true}}`
+	assert.True(t, view.Matches(ws, "public-chat", wsFilter))
 	for _, change := range []func(*model.Channel){
 		func(ch *model.Channel) { ch.OtherSettings = `{"plugin_config":{"tier":"premium","enabled":false}}` },
 		func(ch *model.Channel) { v := "https://changed.invalid"; ch.BaseURL = &v },

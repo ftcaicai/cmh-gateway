@@ -38,8 +38,11 @@
 | H1-B | Responses长连接事件准入 | 准入型 | `relay/responses_websocket.go` | runCall / restoreConnectionContext / checkResponsesWSModelAccess / buildResponsesWSCreatePayload | 2026-11-13 | 每create在ingress前复核、首次选中快照含rawOther冻结恢复、锁定连接DB状态与冻结映射一致检查；payload后/新连接握手后create前复核，拒绝关闭未接管target；native最终create顶层model唯一字符串精确等于权威upstream，noop保持；重试topup前复核 | `rfc/2026-11-13-admission-hook-budget.md` | ftcaicai |
 | H1-B | Realtime每事件准入 | 准入型 | `relay/channel/openai/relay_realtime.go` | CheckRealtimeAdmission / OpenaiRealtimeHandler | 2026-11-13 | 约束固定握手模型、按解码后大小写敏感规范key检查原始event身份及路径重复键，在plugin前与patch后计量/转发前复核；不改usage逻辑 | `rfc/2026-11-13-admission-hook-budget.md` | ftcaicai |
 | H1-B | Realtime握手前准入 | 准入型 | `relay/websocket.go` | WssHelper初始化ChannelMeta后、DoRequest前 | 2026-11-13 | 实际握手逻辑目标必须先通过固定模型准入，不能联网后才拒绝映射不一致 | `rfc/2026-11-13-admission-hook-budget.md` | ftcaicai |
-| H1-C | 不可变插件源身份 | 身份投影 | `pkg/jsplugin/registry.go` | LoadedPlugin.SourceSHA256 / SourceBytes / CompilePlugin / ResolveTaskPluginForPlatform / TaskPluginKeyForPlatform | 2026-11-13 | 编译时记录原始源字节SHA256，版本标签不代替制品身份；不自动批准或激活插件 | `rfc/2026-11-13-admission-hook-budget.md` | ftcaicai |
-| H1-C | 共用插件hook源制品拒绝点 | 准入型（仅源身份） | `pkg/jsplugin/engine.go` | Compile / Engine.SourceSHA256 / Engine.call | 2026-11-13 | Engine保存源SHA，普通source veto typed；显式authenticated task scope精确hook/source/expiry入口及排队后preJS复核，附scope始终nofetch/不回退global绕失效 | `rfc/2026-11-14-task-continuation-authority.md` | ftcaicai |
+| H1-C | 任务平台插件解析 | 身份投影 | `pkg/jsplugin/registry.go` | ResolveTaskPluginForPlatform / TaskPluginKeyForPlatform | 2026-11-13 | 按固定平台键和当前路由代际解析实际插件 | `rfc/2026-11-13-admission-hook-budget.md` | ftcaicai |
+| H1-C | 插件编译源身份 | 身份投影 | `pluginkit/meta.go` | CompilePlugin / LoadedPlugin.SourceSHA256 / SourceBytes | 2026-12-03 | 保留原始源码以供归档，单独记录编译时摘要以核对当前引擎 | `rfc/2026-12-03-rc52-plugin-hooks.md` | ftcaicai |
+| H1-C | 插件执行准入 | 准入型 | `pluginkit/engine.go` | Compile / Engine.SourceSHA256 / Engine.call | 2026-12-03 | 以实际编译源入队前检查；受限任务在运行时等待失败或进入 JS 前复核授权，并禁止 fetch | `rfc/2026-12-03-rc52-plugin-hooks.md` | ftcaicai |
+| H1-C | 插件宿主准入回调 | 接口 | `pluginkit/host.go` | Host.AdmitHook | 2026-12-03 | 为独立模块提供可选的入口检查及排队后复核 | `rfc/2026-12-03-rc52-plugin-hooks.md` | ftcaicai |
+| H1-C | 插件授权接线 | 宿主接线 | `pkg/jsplugin/host.go` | init / admitHook | 2026-12-03 | 接入普通插件源授权和受限任务授权，保留拒绝错误类型 | `rfc/2026-12-03-rc52-plugin-hooks.md` | ftcaicai |
 | H1-C | Provider实际配置执行前准入 | 准入型 | `relay/channel/providerplugin/adaptor.go` | bind / checkExecution / prepareKey / renew | 2026-11-13 | actual RelayInfo/已绑定a.config与fresh行双投影，credential refresh/key exchange/convert前及prepared复用重新检查；不覆盖后台credential服务或opaque最终正文 | `rfc/2026-11-13-admission-hook-budget.md` | ftcaicai |
 | H1-C | Task实际提交hook前后准入 | 准入型 | `relay/channel/task/jsplugin/adaptor.go` | checkSubmitAdmission / ValidateRequestAndSetAction / buildSubmit / DoRequest / applyChannelContext / checkQueryDestination / doFetchDescriptor / CaptureContinuationArtifact / RestoreContinuationArtifact / BindContinuationTask / ContinuationChannel / AttachContinuationCredentials / continuationHookError / BindContinuationScope / checkScopedPollKey / pollHookContext | 2026-11-14 | 冻结禁止newsubmit；typedveto只跳本次；有限taskscope绑定精确runtime/task/ref/purpose，static/per_task/no fetch/OAuth；签名dispatch/redirect前期限和exacttarget检查，所有archived真实目标Policy veto跳本次，lateusage不重复JS | `rfc/2026-11-14-task-continuation-authority.md` | ftcaicai |
 | H1-C | Task attempt与价格前准入 | 准入型 | `relay/relay_task.go` | RelayTaskSubmit | 2026-11-13 | late TaskAttempt前、validation前后复核；拒绝先于新预扣，不改资金生命周期 | `rfc/2026-11-13-admission-hook-budget.md` | ftcaicai |
@@ -120,7 +123,10 @@ relay/responses_websocket.go
 relay/channel/openai/relay_realtime.go
 relay/websocket.go
 pkg/jsplugin/registry.go
-pkg/jsplugin/engine.go
+pluginkit/meta.go
+pluginkit/engine.go
+pluginkit/host.go
+pkg/jsplugin/host.go
 relay/channel/providerplugin/adaptor.go
 relay/channel/task/jsplugin/adaptor.go
 relay/relay_task.go
