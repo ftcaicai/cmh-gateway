@@ -274,7 +274,7 @@ func ChannelModelAdmission(ch *Channel, public string, phase core.AdmissionPhase
 	// Until an exact legacy execution envelope exists, even dual-use ordinary
 	// relay channels must not claim builtin identity while a current owner exists.
 	generation := jsplugin.DefaultRegistry.Generation()
-	if _, owned := generation.GetByChannelType(ch.Type); owned {
+	if len(generation.PluginsByChannelType(ch.Type)) > 0 {
 		return admission
 	}
 	if _, owned := jsplugin.ResolveTaskPluginForPlatform(generation, constant.TaskPlatform(strconv.Itoa(ch.Type))); owned {
