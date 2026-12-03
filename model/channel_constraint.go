@@ -620,7 +620,7 @@ func channelMatchesFilterInGeneration(ch *Channel, modelName string, filter dto.
 				return ok && plugin.Meta.ServesResponsesWebSocket(modelName)
 			}
 			plugin, ok := jsplugin.DefaultRegistry.Get(ch.GetSetting().TaskPluginKey)
-			return ok && plugin.Meta.ServesResponsesWebSocket(modelName)
+			return ok && plugin.Meta.ChannelServesResponsesWebSocket(ch.GetOtherSettings().PluginRoutes, modelName)
 		default:
 			return false
 		}
@@ -646,6 +646,6 @@ func providerChannelServesInGeneration(ch *Channel, requestPath, modelName strin
 	if !ok || !plugin.Meta.HasProviderPart() {
 		return false
 	}
-	_, ok = plugin.Meta.RelayRoute(requestPath, modelName)
+	_, ok = plugin.Meta.ChannelRelayRoute(ch.GetOtherSettings().PluginRoutes, requestPath, modelName)
 	return ok
 }
